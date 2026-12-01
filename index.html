@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Home Asset Manager</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>🏠 <span id="houseName">Father's House</span> — Assets</h1>
+    <nav>
+      <button class="tab active" data-view="dashboard">Dashboard</button>
+      <button class="tab" data-view="assets">Assets</button>
+      <button class="tab" data-view="maintenance">Maintenance</button>
+      <button class="tab" data-view="settings">Settings &amp; Backup</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Dashboard -->
+    <section id="view-dashboard" class="view active">
+      <div class="cards">
+        <div class="card stat"><div class="label">Total assets</div><div class="value" id="statCount">0</div></div>
+        <div class="card stat"><div class="label">Purchase cost</div><div class="value" id="statCost">0</div></div>
+        <div class="card stat"><div class="label">Current value</div><div class="value" id="statValue">0</div></div>
+        <div class="card stat"><div class="label">Maintenance spend</div><div class="value" id="statMaint">0</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>⚠️ Needs attention</h2>
+          <ul id="alerts" class="list"></ul>
+        </div>
+        <div class="card">
+          <h2>Value by room</h2>
+          <div id="byRoom" class="bars"></div>
+        </div>
+        <div class="card">
+          <h2>Value by category</h2>
+          <div id="byCategory" class="bars"></div>
+        </div>
+        <div class="card">
+          <h2>Recent maintenance</h2>
+          <ul id="recentMaint" class="list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Assets -->
+    <section id="view-assets" class="view">
+      <div class="toolbar">
+        <input type="search" id="search" placeholder="Search name, brand, serial, notes…" />
+        <select id="filterRoom"><option value="">All rooms</option></select>
+        <select id="filterCategory"><option value="">All categories</option></select>
+        <select id="filterStatus">
+          <option value="">All statuses</option>
+          <option>In use</option><option>In storage</option><option>Needs repair</option>
+          <option>Lent out</option><option>Sold / disposed</option>
+        </select>
+        <button class="primary" id="addAssetBtn">+ Add asset</button>
+      </div>
+      <div class="table-wrap">
+        <table id="assetTable">
+          <thead>
+            <tr>
+              <th data-sort="name">Name</th>
+              <th data-sort="room">Room</th>
+              <th data-sort="category">Category</th>
+              <th data-sort="status">Status</th>
+              <th data-sort="purchasePrice" class="num">Cost</th>
+              <th data-sort="currentValue" class="num">Value</th>
+              <th data-sort="warrantyExpiry">Warranty</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="emptyAssets" class="empty">No assets yet. Click <b>+ Add asset</b> to get started.</p>
+      </div>
+    </section>
+
+    <!-- Maintenance -->
+    <section id="view-maintenance" class="view">
+      <div class="toolbar">
+        <select id="maintFilterAsset"><option value="">All assets</option></select>
+        <button class="primary" id="addMaintBtn">+ Log maintenance</button>
+      </div>
+      <div class="table-wrap">
+        <table id="maintTable">
+          <thead>
+            <tr><th>Date</th><th>Asset</th><th>Work done</th><th>By</th><th class="num">Cost</th><th>Next due</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="emptyMaint" class="empty">No maintenance records yet.</p>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section id="view-settings" class="view">
+      <div class="grid2">
+        <div class="card">
+          <h2>General</h2>
+          <label>House name <input id="setHouse" /></label>
+          <label>Currency symbol <input id="setCurrency" maxlength="4" /></label>
+          <label>Warn about warranties expiring within (days) <input id="setWarnDays" type="number" min="1" /></label>
+          <label>Rooms (one per line) <textarea id="setRooms" rows="8"></textarea></label>
+          <label>Categories (one per line) <textarea id="setCategories" rows="8"></textarea></label>
+          <button class="primary" id="saveSettings">Save settings</button>
+        </div>
+        <div class="card">
+          <h2>Backup &amp; export</h2>
+          <p class="hint">Data is stored only in this browser. Download a backup regularly and keep it somewhere safe (e.g. email it to yourself or save it to cloud storage).</p>
+          <div class="btn-col">
+            <button id="exportJson">⬇ Download full backup (JSON)</button>
+            <button id="exportCsv">⬇ Export assets (CSV, for Excel)</button>
+            <button id="printReport">🖨 Print inventory report (for insurance)</button>
+            <label class="file-btn">⬆ Restore from backup (JSON)
+              <input type="file" id="importJson" accept=".json,application/json" hidden />
+            </label>
+            <button id="loadSample">Load sample data</button>
+            <button class="danger" id="clearAll">Delete all data</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Asset dialog -->
+  <dialog id="assetDialog">
+    <form id="assetForm" method="dialog">
+      <h2 id="assetDialogTitle">Add asset</h2>
+      <div class="form-grid">
+        <label class="span2">Name * <input name="name" required /></label>
+        <label>Room <select name="room"></select></label>
+        <label>Category <select name="category"></select></label>
+        <label>Brand <input name="brand" /></label>
+        <label>Model <input name="model" /></label>
+        <label>Serial number <input name="serial" /></label>
+        <label>Quantity <input name="quantity" type="number" min="1" value="1" /></label>
+        <label>Purchase date <input name="purchaseDate" type="date" /></label>
+        <label>Purchased from <input name="vendor" /></label>
+        <label>Purchase price (each) <input name="purchasePrice" type="number" min="0" step="0.01" /></label>
+        <label>Current value (each) <input name="currentValue" type="number" min="0" step="0.01" /></label>
+        <label>Warranty expires <input name="warrantyExpiry" type="date" /></label>
+        <label>Status
+          <select name="status">
+            <option>In use</option><option>In storage</option><option>Needs repair</option>
+            <option>Lent out</option><option>Sold / disposed</option>
+          </select>
+        </label>
+        <label class="span2">Notes <textarea name="notes" rows="3"></textarea></label>
+        <label class="span2">Photo <input name="photo" type="file" accept="image/*" /></label>
+        <div class="span2" id="photoPreview"></div>
+      </div>
+      <div class="actions">
+        <button type="button" class="danger" id="deleteAssetBtn">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" id="cancelAsset">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Maintenance dialog -->
+  <dialog id="maintDialog">
+    <form id="maintForm" method="dialog">
+      <h2 id="maintDialogTitle">Log maintenance</h2>
+      <div class="form-grid">
+        <label class="span2">Asset * <select name="assetId" required></select></label>
+        <label>Date * <input name="date" type="date" required /></label>
+        <label>Cost <input name="cost" type="number" min="0" step="0.01" /></label>
+        <label class="span2">Work done * <input name="description" required /></label>
+        <label>Done by <input name="by" /></label>
+        <label>Next service due <input name="nextDue" type="date" /></label>
+        <label class="span2">Notes <textarea name="notes" rows="2"></textarea></label>
+      </div>
+      <div class="actions">
+        <button type="button" class="danger" id="deleteMaintBtn">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" id="cancelMaint">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Print area -->
+  <div id="printArea"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
