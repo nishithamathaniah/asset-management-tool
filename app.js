@@ -1,11 +1,23 @@
-/* Home Asset Manager — all data stays in this browser (localStorage). */
+/* TFH & LifeHub Asset Manager — all data stays in this browser (localStorage). */
 (() => {
   'use strict';
 
   const STORAGE_KEY = 'homeAssetManager.v1';
-  const DEFAULT_ROOMS = ['Living room', 'Kitchen', 'Dining room', 'Master bedroom', 'Bedroom 2',
+  const DEFAULT_NAME = 'TFH & LifeHub';
+  const DEFAULT_ROOMS = ['Sanctuary / Worship hall', 'Stage', 'Sound & media booth', 'Fellowship hall',
+    'Classroom 1', 'Classroom 2', 'Classroom 3', 'Library', 'Science / Art room', 'Kids\' room', 'Youth room',
+    'Prayer room', 'Office', 'Kitchen', 'Restrooms', 'Storage', 'Parking & grounds', 'Other'];
+  const DEFAULT_CATEGORIES = ['Sound & AV', 'Musical instruments', 'Chairs & tables', 'Furniture',
+    'Computers & tablets', 'Office equipment', 'Books & curriculum', 'Bibles & study materials',
+    'School & science supplies', 'Art supplies', 'Kids\' ministry', 'Communion supplies', 'Kitchen',
+    'Outreach & events', 'Sports & playground', 'Cleaning & maintenance', 'Building & electrical', 'Other'];
+  const OWNERS = ['TFH', 'LifeHub', 'Shared'];
+  const OWNER_LABELS = { TFH: 'TFH (church)', LifeHub: 'LifeHub (homeschool)', Shared: 'Shared' };
+  // Defaults from the first version, used to migrate untouched settings.
+  const OLD_NAME = "Father's House";
+  const OLD_ROOMS = ['Living room', 'Kitchen', 'Dining room', 'Master bedroom', 'Bedroom 2',
     'Bathroom', 'Pooja room', 'Garage', 'Garden / Outdoor', 'Store room', 'Study', 'Other'];
-  const DEFAULT_CATEGORIES = ['Appliance', 'Electronics', 'Furniture', 'Kitchenware', 'Vehicle',
+  const OLD_CATEGORIES = ['Appliance', 'Electronics', 'Furniture', 'Kitchenware', 'Vehicle',
     'Tools', 'Jewellery / Valuables', 'Documents', 'Plumbing / Electrical', 'Decor', 'Other'];
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -26,7 +38,7 @@
 
   function defaults() {
     return {
-      settings: { houseName: "Father's House", currency: '₹', warnDays: 60,
+      settings: { houseName: DEFAULT_NAME, currency: '₹', warnDays: 60,
         rooms: DEFAULT_ROOMS.slice(), categories: DEFAULT_CATEGORIES.slice() },
       assets: [],
       maintenance: [],
@@ -38,13 +50,21 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaults();
       const data = JSON.parse(raw);
-      const d = defaults();
-      return { settings: { ...d.settings, ...data.settings },
-        assets: data.assets || [], maintenance: data.maintenance || [] };
+      return migrate(data);
     } catch (e) {
       console.error(e);
       return defaults();
     }
+  }
+
+  function migrate(data) {
+    const d = defaults();
+    const settings = { ...d.settings, ...data.settings };
+    const same = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
+    if (settings.houseName === OLD_NAME) settings.houseName = DEFAULT_NAME;
+    if (same(settings.rooms, OLD_ROOMS)) settings.rooms = DEFAULT_ROOMS.slice();
+    if (same(settings.categories, OLD_CATEGORIES)) settings.categories = DEFAULT_CATEGORIES.slice();
+    return { settings, assets: data.assets || [], maintenance: data.maintenance || [] };
   }
 
   function save() {
@@ -76,6 +96,7 @@
     document.title = state.settings.houseName + ' — Assets';
     fillSelect($('#filterRoom'), state.settings.rooms, 'All rooms', true);
     fillSelect($('#filterCategory'), state.settings.categories, 'All categories', true);
+    fillOwnerSelect($('#filterOwner'), 'All owners', true);
     fillAssetSelect($('#maintFilterAsset'), 'All assets', true);
     renderDashboard();
     renderAssets();
@@ -88,6 +109,18 @@
     sel.innerHTML = (placeholder ? `<option value="">${esc(placeholder)}</option>` : '') +
       items.map((i) => `<option>${esc(i)}</option>`).join('');
     if (keep && items.includes(cur)) sel.value = cur;
+  }
+
+  function fillOwnerSelect(sel, placeholder, keep) {
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">${esc(placeholder)}</option>` +
+      OWNERS.map((o) => `<option value="${o}">${esc(OWNER_LABELS[o])}</option>`).join('');
+    if (keep && OWNERS.includes(cur)) sel.value = cur;
+  }
+
+  function ownerBadge(o) {
+    if (!o) return '<span class="sub">—</span>';
+    return `<span class="badge owner-${esc(o.toLowerCase())}">${esc(o)}</span>`;
   }
 
   function fillAssetSelect(sel, placeholder, keep) {
@@ -137,6 +170,7 @@
       ? alerts.map((a) => `<li class="${a.cls}" data-asset="${a.id}" style="cursor:pointer">${a.text}<div class="sub">${esc(a.sub)}</div></li>`).join('')
       : '<li class="sub">All good — nothing needs attention.</li>';
 
+    renderBars($('#byOwner'), groupValue(act, 'owner', 'Not set'));
     renderBars($('#byRoom'), groupValue(act, 'room'));
     renderBars($('#byCategory'), groupValue(act, 'category'));
 
@@ -146,10 +180,10 @@
       : '<li class="sub">No maintenance logged yet.</li>';
   }
 
-  function groupValue(list, key) {
+  function groupValue(list, key, blank = 'Unassigned') {
     const g = {};
     list.forEach((a) => {
-      const k = a[key] || 'Unassigned';
+      const k = a[key] || blank;
       g[k] = (g[k] || 0) + num(a.currentValue || a.purchasePrice) * qty(a);
     });
     return Object.entries(g).sort((a, b) => b[1] - a[1]);
@@ -167,12 +201,14 @@
   function filteredAssets() {
     const q = $('#search').value.trim().toLowerCase();
     const room = $('#filterRoom').value, cat = $('#filterCategory').value, st = $('#filterStatus').value;
+    const owner = $('#filterOwner').value;
     return state.assets.filter((a) => {
       if (room && a.room !== room) return false;
       if (cat && a.category !== cat) return false;
       if (st && a.status !== st) return false;
+      if (owner && a.owner !== owner) return false;
       if (q) {
-        const hay = [a.name, a.brand, a.model, a.serial, a.notes, a.vendor, a.room, a.category].join(' ').toLowerCase();
+        const hay = [a.name, a.brand, a.model, a.serial, a.notes, a.vendor, a.room, a.category, a.owner, a.donor].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -202,6 +238,7 @@
       <tr data-id="${a.id}">
         <td>${a.photo ? `<img class="thumb" src="${a.photo}" alt="">` : ''}${esc(a.name)}${qty(a) > 1 ? ` <span class="sub">×${qty(a)}</span>` : ''}
           ${a.brand ? `<div class="sub">${esc(a.brand)} ${esc(a.model || '')}</div>` : ''}</td>
+        <td>${ownerBadge(a.owner)}</td>
         <td>${esc(a.room)}</td>
         <td>${esc(a.category)}</td>
         <td>${badge(a.status)}</td>
@@ -262,7 +299,7 @@
     fillSelect(assetForm.room, rooms, '— choose —');
     fillSelect(assetForm.category, cats, '— choose —');
     assetForm.reset();
-    ['name', 'room', 'category', 'brand', 'model', 'serial', 'quantity', 'purchaseDate', 'vendor',
+    ['name', 'owner', 'donor', 'room', 'category', 'brand', 'model', 'serial', 'quantity', 'purchaseDate', 'vendor',
       'purchasePrice', 'currentValue', 'warrantyExpiry', 'status', 'notes'].forEach((k) => {
       if (a[k] !== undefined) assetForm[k].value = a[k];
     });
@@ -381,7 +418,7 @@
   // ---------- Events ----------
   $('#addAssetBtn').onclick = () => openAsset();
   $('#addMaintBtn').onclick = () => openMaint();
-  ['#search', '#filterRoom', '#filterCategory', '#filterStatus'].forEach((s) =>
+  ['#search', '#filterOwner', '#filterRoom', '#filterCategory', '#filterStatus'].forEach((s) =>
     $(s).addEventListener('input', renderAssets));
   $('#maintFilterAsset').addEventListener('change', renderMaintenance);
 
@@ -408,7 +445,7 @@
   // ---------- Settings ----------
   const lines = (t) => [...new Set(t.split('\n').map((s) => s.trim()).filter(Boolean))];
   $('#saveSettings').onclick = () => {
-    state.settings.houseName = $('#setHouse').value.trim() || "Father's House";
+    state.settings.houseName = $('#setHouse').value.trim() || DEFAULT_NAME;
     state.settings.currency = $('#setCurrency').value.trim() || '₹';
     state.settings.warnDays = Math.max(1, num($('#setWarnDays').value) || 60);
     state.settings.rooms = lines($('#setRooms').value);
@@ -432,7 +469,7 @@
     download(`home-assets-backup-${today()}.json`, JSON.stringify({ app: 'home-asset-manager', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2), 'application/json');
 
   $('#exportCsv').onclick = () => {
-    const cols = ['name', 'room', 'category', 'brand', 'model', 'serial', 'quantity', 'purchaseDate', 'vendor',
+    const cols = ['name', 'owner', 'donor', 'room', 'category', 'brand', 'model', 'serial', 'quantity', 'purchaseDate', 'vendor',
       'purchasePrice', 'currentValue', 'warrantyExpiry', 'status', 'notes'];
     const q = (v) => {
       let s = String(v ?? '');
@@ -451,7 +488,7 @@
       const data = JSON.parse(await f.text());
       if (!Array.isArray(data.assets)) throw new Error('No assets found in file');
       if (!confirm(`Restore ${data.assets.length} assets and ${(data.maintenance || []).length} maintenance records? This REPLACES the current data.`)) return;
-      state = { settings: { ...defaults().settings, ...data.settings }, assets: data.assets, maintenance: data.maintenance || [] };
+      state = migrate(data);
       save();
       render();
       alert('Backup restored.');
@@ -472,12 +509,15 @@
     const act = state.assets.filter(active).sort((a, b) => (a.room || '').localeCompare(b.room || '') || a.name.localeCompare(b.name));
     const total = act.reduce((s, a) => s + num(a.currentValue || a.purchasePrice) * qty(a), 0);
     $('#printArea').innerHTML = `
-      <h1>${esc(state.settings.houseName)} — Household Inventory</h1>
-      <p>Generated ${new Date().toLocaleDateString()} · ${act.length} items · Estimated total value ${money(total)}</p>
+      <h1>${esc(state.settings.houseName)} — Asset Inventory</h1>
+      <p>Generated ${new Date().toLocaleDateString()} · ${act.length} items · Estimated total value ${money(total)}${OWNERS.map((o) => {
+        const v = act.filter((a) => a.owner === o).reduce((s, a) => s + num(a.currentValue || a.purchasePrice) * qty(a), 0);
+        return v ? ` · ${esc(o)} ${money(v)}` : '';
+      }).join('')}</p>
       <table border="1" cellspacing="0">
-        <thead><tr><th>Photo</th><th>Item</th><th>Room</th><th>Category</th><th>Brand / Model</th><th>Serial</th><th>Qty</th><th>Purchased</th><th>Cost</th><th>Value</th><th>Warranty</th></tr></thead>
+        <thead><tr><th>Photo</th><th>Item</th><th>Belongs to</th><th>Room</th><th>Category</th><th>Brand / Model</th><th>Serial</th><th>Qty</th><th>Purchased</th><th>Cost</th><th>Value</th><th>Warranty</th></tr></thead>
         <tbody>${act.map((a) => `<tr>
-          <td>${a.photo ? `<img src="${a.photo}">` : ''}</td><td>${esc(a.name)}</td><td>${esc(a.room)}</td><td>${esc(a.category)}</td>
+          <td>${a.photo ? `<img src="${a.photo}">` : ''}</td><td>${esc(a.name)}</td><td>${esc(a.owner)}</td><td>${esc(a.room)}</td><td>${esc(a.category)}</td>
           <td>${esc([a.brand, a.model].filter(Boolean).join(' '))}</td><td>${esc(a.serial)}</td><td>${qty(a)}</td>
           <td>${esc(a.purchaseDate)}</td><td>${a.purchasePrice ? money(a.purchasePrice) : ''}</td>
           <td>${a.currentValue ? money(a.currentValue) : ''}</td><td>${esc(a.warrantyExpiry)}</td></tr>`).join('')}</tbody>
@@ -489,17 +529,18 @@
     if (state.assets.length && !confirm('Add sample items to your existing data?')) return;
     const d = (offset) => { const x = new Date(); x.setDate(x.getDate() + offset); return x.toISOString().slice(0, 10); };
     const s = [
-      { name: 'Refrigerator', room: 'Kitchen', category: 'Appliance', brand: 'LG', model: 'GL-T292', serial: 'LG2931X', purchaseDate: d(-900), purchasePrice: 32000, currentValue: 22000, warrantyExpiry: d(40), status: 'In use' },
-      { name: 'Split AC', room: 'Master bedroom', category: 'Appliance', brand: 'Voltas', model: '1.5T Inverter', purchaseDate: d(-500), purchasePrice: 38000, currentValue: 30000, warrantyExpiry: d(500), status: 'In use' },
-      { name: 'Teak dining table', room: 'Dining room', category: 'Furniture', purchaseDate: d(-4000), purchasePrice: 45000, currentValue: 40000, status: 'In use', quantity: 1 },
-      { name: 'Dining chairs', room: 'Dining room', category: 'Furniture', purchasePrice: 4000, currentValue: 3000, quantity: 6, status: 'In use' },
-      { name: 'Water purifier', room: 'Kitchen', category: 'Appliance', brand: 'Kent', purchaseDate: d(-700), purchasePrice: 15000, currentValue: 8000, status: 'Needs repair' },
-      { name: 'Drill machine', room: 'Garage', category: 'Tools', brand: 'Bosch', purchasePrice: 3500, currentValue: 2500, status: 'Lent out', notes: 'Lent to neighbour' },
+      { name: 'Sound mixer', owner: 'TFH', room: 'Sound & media booth', category: 'Sound & AV', brand: 'Behringer', model: 'X32', serial: 'X32-88412', purchaseDate: d(-900), purchasePrice: 180000, currentValue: 140000, warrantyExpiry: d(40), status: 'In use' },
+      { name: 'Projector', owner: 'Shared', room: 'Fellowship hall', category: 'Sound & AV', brand: 'Epson', model: 'EB-X51', purchaseDate: d(-500), purchasePrice: 45000, currentValue: 35000, warrantyExpiry: d(500), status: 'In use', notes: 'Used for Sunday service and weekday classes' },
+      { name: 'Keyboard', owner: 'TFH', room: 'Stage', category: 'Musical instruments', brand: 'Yamaha', model: 'PSR-E473', purchasePrice: 28000, currentValue: 22000, status: 'In use', donor: 'Donated by a church family' },
+      { name: 'Folding chairs', owner: 'Shared', room: 'Storage', category: 'Chairs & tables', purchasePrice: 1200, currentValue: 900, quantity: 80, status: 'In use' },
+      { name: 'Student laptops', owner: 'LifeHub', room: 'Classroom 1', category: 'Computers & tablets', brand: 'Lenovo', model: 'IdeaPad', purchaseDate: d(-300), purchasePrice: 35000, currentValue: 28000, quantity: 6, status: 'In use' },
+      { name: 'Microscope kit', owner: 'LifeHub', room: 'Science / Art room', category: 'School & science supplies', purchasePrice: 8000, currentValue: 6000, status: 'Lent out', notes: 'Borrowed by a family for a home project' },
+      { name: 'Water dispenser', owner: 'Shared', room: 'Kitchen', category: 'Kitchen', brand: 'Blue Star', purchaseDate: d(-700), purchasePrice: 15000, currentValue: 8000, status: 'Needs repair' },
     ].map((a) => ({ id: uid(), quantity: 1, ...a, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }));
     state.assets.push(...s);
     state.maintenance.push(
-      { id: uid(), assetId: s[1].id, date: d(-170), description: 'AC servicing & gas check', by: 'Service centre', cost: 800, nextDue: d(10) },
-      { id: uid(), assetId: s[4].id, date: d(-400), description: 'Filter replacement', by: 'Kent technician', cost: 1800, nextDue: d(-35) },
+      { id: uid(), assetId: s[1].id, date: d(-170), description: 'Lamp & filter cleaning', by: 'AV volunteer', cost: 800, nextDue: d(10) },
+      { id: uid(), assetId: s[6].id, date: d(-400), description: 'Filter replacement', by: 'Service technician', cost: 1800, nextDue: d(-35) },
     );
     save();
     render();

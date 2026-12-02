@@ -23,7 +23,8 @@ body {
   color: #fff;
   padding: 14px 20px 0;
 }
-.topbar h1 { margin: 0 0 10px; font-size: 1.3rem; }
+.topbar h1 { margin: 0; font-size: 1.3rem; }
+.subtitle { margin: 2px 0 10px; font-size: 0.85rem; color: #cfe3d7; }
 nav { display: flex; gap: 4px; flex-wrap: wrap; }
 .tab {
   background: transparent; color: #e3efe8; border: none;
@@ -89,6 +90,9 @@ tbody tr { cursor: pointer; }
 .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; background: #e8eef3; }
 .badge.repair { background: #fde8e7; color: var(--danger); }
 .badge.disposed { background: #eee; color: #888; }
+.badge.owner-tfh { background: #e6effa; color: #1d4f91; }
+.badge.owner-lifehub { background: #f3e8fb; color: #6b2f93; }
+.badge.owner-shared { background: #e7f4ec; color: #2f6f4f; }
 .badge.lent { background: #fff3e0; color: var(--warn); }
 .expired { color: var(--danger); }
 .soon { color: var(--warn); }

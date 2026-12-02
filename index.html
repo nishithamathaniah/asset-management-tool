@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Home Asset Manager</title>
+  <title>TFH &amp; LifeHub — Assets</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <h1>🏠 <span id="houseName">Father's House</span> — Assets</h1>
+    <h1>⛪ <span id="houseName">TFH &amp; LifeHub</span> — Assets</h1>
+    <p class="subtitle">The Father's House (church) · LifeHub (homeschool)</p>
     <nav>
       <button class="tab active" data-view="dashboard">Dashboard</button>
       <button class="tab" data-view="assets">Assets</button>
@@ -32,6 +33,10 @@
           <ul id="alerts" class="list"></ul>
         </div>
         <div class="card">
+          <h2>Value by owner</h2>
+          <div id="byOwner" class="bars"></div>
+        </div>
+        <div class="card">
           <h2>Value by room</h2>
           <div id="byRoom" class="bars"></div>
         </div>
@@ -50,6 +55,7 @@
     <section id="view-assets" class="view">
       <div class="toolbar">
         <input type="search" id="search" placeholder="Search name, brand, serial, notes…" />
+        <select id="filterOwner"><option value="">All owners</option></select>
         <select id="filterRoom"><option value="">All rooms</option></select>
         <select id="filterCategory"><option value="">All categories</option></select>
         <select id="filterStatus">
@@ -64,6 +70,7 @@
           <thead>
             <tr>
               <th data-sort="name">Name</th>
+              <th data-sort="owner">Belongs to</th>
               <th data-sort="room">Room</th>
               <th data-sort="category">Category</th>
               <th data-sort="status">Status</th>
@@ -101,7 +108,7 @@
       <div class="grid2">
         <div class="card">
           <h2>General</h2>
-          <label>House name <input id="setHouse" /></label>
+          <label>Name shown in header <input id="setHouse" /></label>
           <label>Currency symbol <input id="setCurrency" maxlength="4" /></label>
           <label>Warn about warranties expiring within (days) <input id="setWarnDays" type="number" min="1" /></label>
           <label>Rooms (one per line) <textarea id="setRooms" rows="8"></textarea></label>
@@ -132,6 +139,15 @@
       <h2 id="assetDialogTitle">Add asset</h2>
       <div class="form-grid">
         <label class="span2">Name * <input name="name" required /></label>
+        <label>Belongs to
+          <select name="owner">
+            <option value="">— not sure —</option>
+            <option value="TFH">TFH (church)</option>
+            <option value="LifeHub">LifeHub (homeschool)</option>
+            <option value="Shared">Shared</option>
+          </select>
+        </label>
+        <label>Donated by / in memory of <input name="donor" /></label>
         <label>Room <select name="room"></select></label>
         <label>Category <select name="category"></select></label>
         <label>Brand <input name="brand" /></label>
